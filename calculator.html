@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Advanced Scientific Calculator | BCA Project</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Inter:wght@300;400;600&display=swap');
+
+        :root {
+            --bg-gradient: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            --glass-bg: rgba(255, 255, 255, 0.1);
+            --glass-border: rgba(255, 255, 255, 0.2);
+            --accent-color: #38bdf8;
+            --glow-color: rgba(56, 189, 248, 0.6);
+        }
+
+        /* Background Animations */
+        .blob {
+            position: absolute;
+            filter: blur(80px);
+            z-index: -1;
+            opacity: 0.6;
+            transition: transform 0.1s ease-out;
+            animation: float 10s infinite ease-in-out alternate;
+        }
+        @keyframes float {
+            0% { transform: translate(0, 0); }
+            100% { transform: translate(30px, 50px); }
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg-gradient);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            padding: 1rem;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        .calculator-card {
+            background: rgba(17, 25, 40, 0.75);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border);
+            border-radius: 2rem;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+            width: 100%;
+            max-width: 600px;
+            display: flex;
+            align-items: stretch;
+            transition: max-width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            overflow: hidden;
+            transform-style: preserve-3d;
+            perspective: 1000px;
+        }
+
+        .calculator-card.expanded {
+            max-width: 920px;
+        }
+
+        .calc-main {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .display-area {
+            background: rgba(0, 0, 0, 0.2);
+            padding: 2rem;
+            text-align: right;
+            border-bottom: 1px solid var(--glass-border);
+            position: relative;
+        }
+
+        #equation {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 1rem;
+            color: #94a3b8;
+            height: 1.5rem;
+            margin-bottom: 0.5rem;
+            overflow: hidden;
+            position: relative;
+            z-index: 10;
+        }
+
+        #result {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 3.5rem;
+            font-weight: 700;
+            word-wrap: break-word;
+            word-break: break-all;
+            line-height: 1;
+            position: relative;
+            z-index: 10;
+        }
+
+        #visualizer {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            opacity: 0.4;
+        }
+
+        .btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem; /* text-2xl */
+            font-weight: 600; /* font-semibold */
+            border-radius: 0.75rem; /* rounded-xl */
+            aspect-ratio: 1 / 1; /* aspect-square */
+            transition: all 200ms ease-in-out;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-top: 1px solid rgba(255, 255, 255, 0.3);
+            border-left: 1px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 5px 5px 15px rgba(0, 0, 0, 0.2), inset 0 0 15px rgba(255, 255, 255, 0.05);
+            position: relative;
+            overflow: hidden;
+            touch-action: manipulation;
+        }
+
+        .btn:hover {
+            background: rgba(255, 255, 255, 0.15);
+            transform: translateY(-2px) scale(1.02);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.3), inset 0 0 20px rgba(255,255,255,0.2);
+            border-color: rgba(255, 255, 255, 0.4);
+        }
+
+        .btn:active {
+            transform: translateY(0px) scale(0.95);
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.4);
+        }
+
+        .btn-hit {
+            background: rgba(56, 189, 248, 0.3) !important;
+            box-shadow: 0 0 20px var(--glow-color), inset 0 0 10px rgba(255,255,255,0.2) !important;
+            border-color: var(--accent-color) !important;
+            transform: scale(0.98) translateY(0px) !important;
+        }
+
+        /* Shine Effect */
+        .btn::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+            transition: 0.5s;
+        }
+        
+        .btn:hover::after {
+            left: 100%;
+        }
+
+        .btn-op { color: var(--accent-color); font-weight: bold; background: rgba(56, 189, 248, 0.1); }
+        .btn-fn { color: #f472b6; font-size: 1.1rem; font-weight: bold; background: rgba(244, 114, 182, 0.1); }
+        .btn-equal { 
+            background: linear-gradient(135deg, #38bdf8 0%, #0284c7 100%) !important;
+            color: #0f172a;
+            border: 1px solid rgba(255, 255, 255, 0.4) !important;
+            box-shadow: 0 0 20px rgba(56, 189, 248, 0.4), inset 0 0 10px rgba(255, 255, 255, 0.2);
+        }
+        .btn-clear { color: #f87171; background: rgba(248, 113, 113, 0.1); }
+
+        .history-panel {
+            width: 0;
+            opacity: 0;
+            overflow: hidden;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            background: rgba(0, 0, 0, 0.1);
+            border-left: 0px solid var(--glass-border);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .history-active {
+            width: 320px;
+            opacity: 1;
+            border-left: 1px solid var(--glass-border);
+        }
+
+        @media (max-width: 640px) {
+            .calculator-card.expanded .calc-main {
+                display: none;
+            }
+            .calculator-card.expanded {
+                max-width: 450px;
+            }
+            #result {
+                font-size: 2.8rem;
+            }
+            .btn {
+                font-size: 1.25rem;
+            }
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--glass-border); border-radius: 10px; }
+    </style>
+</head>
+<body>
+
+    <!-- Background Blobs -->
+    <div id="blob1" class="blob w-96 h-96 bg-purple-600 rounded-full top-0 left-0 -translate-x-1/2 -translate-y-1/2"></div>
+    <div id="blob2" class="blob w-80 h-80 bg-cyan-500 rounded-full bottom-0 right-0 translate-x-1/3 translate-y-1/3" style="animation-delay: -2s;"></div>
+    <div id="blob3" class="blob w-64 h-64 bg-pink-500 rounded-full top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 blur-3xl opacity-20"></div>
+
+    <div class="calculator-card animate-in fade-in zoom-in duration-500" id="main-card">
+        <div class="calc-main">
+            <!-- Header -->
+            <div class="p-4 border-b border-white/10 space-y-3">
+                <div class="flex justify-between items-center">
+                    <select id="theme-selector" onchange="setTheme(this.value)" class="bg-transparent text-slate-400 text-xs font-bold uppercase tracking-widest outline-none cursor-pointer hover:text-white border border-white/10 rounded px-2 py-1 focus:border-sky-500 transition-colors">
+                        <option value="classic" class="bg-slate-800 text-slate-200">Classic 🔔</option>
+                        <option value="piano" class="bg-slate-800 text-slate-200">Piano 🎹</option>
+                        <option value="guitar" class="bg-slate-800 text-slate-200">Guitar 🎸</option>
+                        <option value="edm" class="bg-slate-800 text-slate-200">EDM 🎧</option>
+                    </select>
+                    <button onclick="toggleHistory()" class="text-slate-400 hover:text-white transition-colors p-2 rounded-full hover:bg-white/5">
+                        <i class="fas fa-history"></i>
+                    </button>
+                    <button onclick="openMapper()" class="text-slate-400 hover:text-white transition-colors p-2 rounded-full hover:bg-white/5" title="Map Sounds">
+                        <i class="fas fa-music"></i>
+                    </button>
+                </div>
+                
+                <!-- Sound Controls -->
+                <div class="flex items-center gap-3 bg-black/20 p-2 rounded-xl">
+                    <button onclick="toggleSound()" id="power-btn" class="text-emerald-400 text-xs hover:text-emerald-300 transition-colors" title="Sound On/Off"><i class="fas fa-power-off"></i></button>
+                    <div class="w-px h-3 bg-white/10"></div>
+                    <button onclick="toggleMute()" id="mute-btn" class="text-slate-400 text-xs hover:text-white transition-colors w-5 text-center" title="Mute"><i id="mute-icon" class="fas fa-volume-up"></i></button>
+                    <input type="range" min="0" max="1" step="0.05" value="0.5" oninput="setVolume(this.value)" class="w-full h-1 bg-slate-600 rounded-lg appearance-none cursor-pointer accent-sky-400 ml-2">
+                </div>
+            </div>
+
+            <!-- Display -->
+            <div class="display-area">
+                <canvas id="visualizer"></canvas>
+                <div id="equation"></div>
+                <div id="result">0</div>
+            </div>
+
+            <!-- Keypad -->
+            <div class="p-4 md:p-6 grid grid-cols-5 gap-2 md:gap-3">
+                <!-- Row 1: Scientific Functions -->
+                <button class="btn btn-fn" onclick="playSound('function', 'sin'); appendFunc('sin(')">sin</button>
+                <button class="btn btn-fn" onclick="playSound('function', 'cos'); appendFunc('cos(')">cos</button>
+                <button class="btn btn-fn" onclick="playSound('function', 'tan'); appendFunc('tan(')">tan</button>
+                <button class="btn btn-fn" onclick="playSound('function', 'pow'); appendOp('**')">x<sup>y</sup></button>
+                <button class="btn btn-clear" onclick="playSound('clear', 'AC'); clearAll()">AC</button>
+
+                <!-- Row 2 -->
+                <button class="btn btn-fn" onclick="playSound('function', 'log'); appendFunc('log(')">log</button>
+                <button class="btn btn-fn" onclick="playSound('function', 'ln'); appendFunc('ln(')">ln</button>
+                <button class="btn btn-fn" onclick="playSound('function', 'sqrt'); appendFunc('sqrt(')">√</button>
+                <button class="btn btn-fn" onclick="playSound('special', 'pi'); appendConst('PI')">π</button>
+                <button class="btn btn-op" onclick="playSound('special', 'backspace'); backspace()"><i class="fas fa-backspace"></i></button>
+
+                <!-- Row 3 -->
+                <button class="btn btn-fn" onclick="playSound('special', '('); appendChar('(')">(</button>
+                <button class="btn btn-fn" onclick="playSound('special', ')'); appendChar(')')">)</button>
+                <button class="btn btn-fn" onclick="playSound('function', 'abs'); appendFunc('abs(')">abs</button>
+                <button class="btn btn-fn" onclick="playSound('special', 'e'); appendConst('E')">e</button>
+                <button class="btn btn-op" onclick="playSound('operator', '/'); appendOp('/')">÷</button>
+
+                <!-- Row 4 -->
+                <button class="btn" onclick="playSound('number', '7'); appendChar('7')">7</button>
+                <button class="btn" onclick="playSound('number', '8'); appendChar('8')">8</button>
+                <button class="btn" onclick="playSound('number', '9'); appendChar('9')">9</button>
+                <button class="btn btn-fn" onclick="playSound('function', 'exp'); appendFunc('exp(')">exp</button>
+                <button class="btn btn-op" onclick="playSound('operator', '*'); appendOp('*')">×</button>
+
+                <!-- Row 5 -->
+                <button class="btn" onclick="playSound('number', '4'); appendChar('4')">4</button>
+                <button class="btn" onclick="playSound('number', '5'); appendChar('5')">5</button>
+                <button class="btn" onclick="playSound('number', '6'); appendChar('6')">6</button>
+                <button class="btn btn-fn" onclick="playSound('function', 'fact'); appendChar('!')">n!</button>
+                <button class="btn btn-op" onclick="playSound('operator', '-'); appendOp('-')">-</button>
+
+                <!-- Row 6 -->
+                <button class="btn" onclick="playSound('number', '1'); appendChar('1')">1</button>
+                <button class="btn" onclick="playSound('number', '2'); appendChar('2')">2</button>
+                <button class="btn" onclick="playSound('number', '3'); appendChar('3')">3</button>
+                <button class="btn btn-op" onclick="playSound('operator', 'mod'); appendOp('%')">mod</button>
+                <button class="btn btn-op" onclick="playSound('operator', '+'); appendOp('+')">+</button>
+
+                <!-- Row 7 -->
+                <button class="btn" onclick="playSound('number', '0'); appendChar('0')">0</button>
+                <button class="btn" onclick="playSound('number', '.'); appendChar('.')">.</button>
+                <button class="btn col-span-3 btn-equal" onclick="calculate(); playSound('equals', '=')">=</button>
+            </div>
+        </div>
+
+        <!-- History Sidebar -->
+        <div id="history-container" class="history-panel">
+            <div class="p-4 border-b border-white/10 font-bold text-slate-300 flex justify-between items-center">
+                <span>History</span>
+                <button onclick="clearHistory()" class="text-xs text-red-400 hover:text-red-300 transition-colors">Clear</button>
+            </div>
+            <div id="history-list" class="p-4 space-y-2 text-sm text-slate-400 overflow-y-auto flex-1 h-full">
+                <p class="italic text-center py-2 opacity-50">No recent calculations</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Mapping Modal -->
+    <div id="mapping-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-[#1e293b] w-full max-w-md rounded-2xl border border-white/10 shadow-2xl p-6 transform scale-95 transition-all">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-xl font-bold text-white">Sound Mapping</h2>
+                <button onclick="closeMapper()" class="text-slate-400 hover:text-white"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="space-y-4">
+                <p class="text-sm text-slate-400">Select a key to assign a custom sound:</p>
+                <div class="grid grid-cols-4 gap-2 max-h-60 overflow-y-auto p-2 border border-white/5 rounded-xl" id="mapping-grid">
+                    <!-- Generated by JS -->
+                </div>
+                <div id="sound-options" class="hidden space-y-2 pt-4 border-t border-white/10">
+                    <p class="text-xs font-bold text-sky-400 uppercase tracking-widest" id="mapping-target-label">Mapping: 7</p>
+                    <select id="sound-select" class="w-full bg-black/30 border border-white/10 rounded-lg p-2 text-sm text-white outline-none">
+                        <option value="">Default (Theme)</option>
+                        <option value="kick">Drum: Kick</option>
+                        <option value="snare">Drum: Snare</option>
+                        <option value="hihat">Drum: HiHat</option>
+                        <option value="c4">Note: C4</option>
+                        <option value="e4">Note: E4</option>
+                        <option value="g4">Note: G4</option>
+                        <option value="c5">Note: C5</option>
+                        <option value="laser">FX: Laser</option>
+                        <option value="coin">FX: Coin</option>
+                        <option value="zap">FX: Zap</option>
+                    </select>
+                    <button onclick="saveMapping()" class="w-full bg-sky-600 hover:bg-sky-500 text-white font-bold py-2 rounded-lg text-sm transition-colors">Save Mapping</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const displayEquation = document.getElementById('equation');
+        const displayResult = document.getElementById('result');
+        const historyList = document.getElementById('history-list');
+        const historyContainer = document.getElementById('history-container');
+        const visualizer = document.getElementById('visualizer');
+        const blobs = [document.getElementById('blob1'), document.getElementById('blob2'), document.getElementById('blob3')];
+
+        let currentInput = '';
+        let isEvaluated = false;
+        let history = [];
+
+        // --- Musical Sound Engine & Visuals ---
+        let audioCtx;
+        let analyser;
+        let canvasCtx = visualizer.getContext('2d');
+        let animationId;
+
+        let currentTheme = 'classic';
+        let masterGainNode;
+        let isMuted = false;
+        let volume = 0.5;
+        let isSoundOn = true;
+        let customKeyMap = {}; 
+
+        // Global sound helper
+        function playTone(freq, wave, dur, gainVal = 0.5, effectType = 'normal') {
+            if (!audioCtx) return;
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            
+            osc.type = wave;
+            osc.frequency.setValueAtTime(freq, now);
+            
+            if (effectType === 'happy') osc.frequency.linearRampToValueAtTime(freq * 1.5, now + dur);
+            else if (effectType === 'funny') osc.frequency.linearRampToValueAtTime(freq * 0.2, now + dur);
+
+            gain.gain.setValueAtTime(0, now);
+            gain.gain.linearRampToValueAtTime(gainVal, now + 0.02); // Attack
+            gain.gain.exponentialRampToValueAtTime(0.001, now + dur); // Decay
+
+            osc.connect(gain);
+            gain.connect(masterGainNode);
+            
+            osc.start(now);
+            osc.stop(now + dur);
+        };
+
+        function playMemeSound() { playTone(600, 'square', 0.5, 0.4, 'funny'); }
+        function playBeatDrop() {
+            for (let i = 0; i < 8; i++) setTimeout(() => playTone(400 + i * 100, 'sawtooth', 0.05, 0.1), i * 100);
+            setTimeout(() => { playTone(60, 'sine', 0.4, 0.9); playTone(500, 'square', 0.2, 0.3); }, 800);
+        }
+
+        function setTheme(theme) {
+            currentTheme = theme;
+            document.getElementById('theme-selector').blur(); // Remove focus after selection
+        }
+
+        function setVolume(val) {
+            volume = val;
+            if(masterGainNode) masterGainNode.gain.value = isMuted ? 0 : volume;
+        }
+
+        function toggleMute() {
+            isMuted = !isMuted;
+            if(masterGainNode) masterGainNode.gain.value = isMuted ? 0 : volume;
+            document.getElementById('mute-icon').className = isMuted ? 'fas fa-volume-mute text-red-400' : 'fas fa-volume-up';
+        }
+
+        function toggleSound() {
+            isSoundOn = !isSoundOn;
+            const btn = document.getElementById('power-btn');
+            btn.className = isSoundOn ? 'text-emerald-400 text-xs hover:text-emerald-300 transition-colors' : 'text-red-400 text-xs hover:text-red-300 transition-colors';
+        }
+
+        function playSound(type, keyId) {
+            if (!isSoundOn) return;
+
+            if (!audioCtx) {
+                try {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                    
+                    // Create Master Gain
+                    masterGainNode = audioCtx.createGain();
+                    masterGainNode.gain.value = volume;
+
+                    analyser = audioCtx.createAnalyser();
+                    analyser.fftSize = 256;
+                    
+                    // Chain: Inputs -> MasterGain -> Analyser -> Speakers
+                    masterGainNode.connect(analyser);
+                    analyser.connect(audioCtx.destination);
+                    
+                    resizeCanvas();
+                    visualize();
+                } catch (e) {
+                    console.error("Web Audio API is not supported in this browser");
+                    return;
+                }
+            }
+
+            const now = audioCtx.currentTime;
+            
+            // Check custom map first
+            if (keyId && customKeyMap[keyId]) {
+                playCustomSound(customKeyMap[keyId], now);
+                return;
+            }
+
+            // Easter Egg Sounds
+            if (type === 'beat-drop') { playBeatDrop(); return; }
+            if (type === 'meme') { playMemeSound(); return; }
+
+            // Theme Logic
+            if (currentTheme === 'classic') {
+                let freq = 440, wave = 'sine', dur = 0.1;
+                switch (type) {
+                    case 'number': freq = 600 + Math.random() * 100; wave = 'triangle'; break;
+                    case 'operator': freq = 300; wave = 'square'; break;
+                    case 'function': freq = 400; wave = 'sawtooth'; dur = 0.15; break;
+                    case 'special': freq = 200; wave = 'sine'; dur = 0.05; break;
+                    case 'equals': freq = 880; wave = 'sine'; dur = 0.2; break;
+                    case 'clear': freq = 150; wave = 'square'; dur = 0.2; break;
+                    case 'happy': freq = 600; wave = 'triangle'; dur = 0.3; break;
+                    case 'soft': freq = 300; wave = 'sine'; dur = 0.5; break;
+                    case 'funny': freq = 400; wave = 'sawtooth'; dur = 0.5; break;
+                }
+                playTone(freq, wave, dur, 0.3, type);
+            }
+            else if (currentTheme === 'piano') {
+                // C Major Scale
+                const scale = [261.63, 293.66, 329.63, 349.23, 392.00, 440.00, 493.88, 523.25]; 
+                let freq = scale[Math.floor(Math.random() * scale.length)];
+                
+                if (type === 'operator') freq = 196.00; // G3
+                else if (type === 'equals') freq = 523.25; // C5
+                else if (type === 'clear') freq = 130.81; // C3
+                
+                playTone(freq, 'triangle', 0.5, 0.4, type);
+            }
+            else if (currentTheme === 'guitar') {
+                // Pentatonic Scale
+                const scale = [82.41, 110.00, 123.47, 146.83, 164.81];
+                let freq = scale[Math.floor(Math.random() * scale.length)] * 2;
+                
+                if (type === 'operator') freq = 82.41; // Low E
+                
+                playTone(freq, 'sawtooth', 0.4, 0.2, type);
+            }
+            else if (currentTheme === 'edm') {
+                let freq = 200 + Math.random()*200; 
+                let wave = 'square';
+                let dur = 0.15;
+
+                if (type === 'operator') { freq = 60; wave = 'sawtooth'; dur = 0.2; } // Kick-ish
+                else if (type === 'equals') { freq = 50; wave = 'square'; dur = 0.6; } // Bass Drop
+                
+                playTone(freq, wave, dur, 0.25, type);
+            }
+        }
+
+        function playMelody(val) {
+            if (!isSoundOn) return;
+            if (!audioCtx) return;
+            
+            const str = String(val).replace(/[^0-9]/g, '');
+            if (!str) return;
+
+            // Frequencies for digits 0-9 (C Major Scale extended)
+            // 0=C4, 1=D4, 2=E4, 3=F4, 4=G4, 5=A4, 6=B4, 7=C5, 8=D5, 9=E5
+            const freqs = [261.63, 293.66, 329.63, 349.23, 392.00, 440.00, 493.88, 523.25, 587.33, 659.25];
+            
+            let startTime = audioCtx.currentTime + 0.5; // Start after initial feedback sound
+            const noteLen = 0.15;
+            
+            for (let i = 0; i < str.length; i++) {
+                const digit = parseInt(str[i]);
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                
+                // Match current theme waveform
+                let type = 'sine';
+                if (currentTheme === 'piano') type = 'triangle';
+                if (currentTheme === 'guitar') type = 'sawtooth';
+                if (currentTheme === 'edm') type = 'square';
+                
+                osc.type = type;
+                osc.frequency.setValueAtTime(freqs[digit], startTime);
+                
+                gain.gain.setValueAtTime(0, startTime);
+                gain.gain.linearRampToValueAtTime(0.2, startTime + 0.02);
+                gain.gain.exponentialRampToValueAtTime(0.001, startTime + noteLen);
+                
+                osc.connect(gain);
+                gain.connect(masterGainNode); 
+                
+                osc.start(startTime);
+                osc.stop(startTime + noteLen);
+                
+                startTime += 0.18; // Gap between notes
+            }
+        }
+
+        function playCustomSound(soundName, time) {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            
+            let freq = 440, type = 'sine', dur = 0.2;
+
+            if (soundName === 'kick') { freq = 60; type = 'square'; dur = 0.15; }
+            else if (soundName === 'snare') { freq = 200; type = 'triangle'; dur = 0.1; }
+            else if (soundName === 'hihat') { freq = 800; type = 'sawtooth'; dur = 0.05; }
+            else if (soundName === 'c4') { freq = 261.63; type = 'sine'; dur = 0.3; }
+            else if (soundName === 'e4') { freq = 329.63; type = 'sine'; dur = 0.3; }
+            else if (soundName === 'g4') { freq = 392.00; type = 'sine'; dur = 0.3; }
+            else if (soundName === 'c5') { freq = 523.25; type = 'sine'; dur = 0.3; }
+            else if (soundName === 'laser') { freq = 600; type = 'sawtooth'; dur = 0.2; osc.frequency.exponentialRampToValueAtTime(100, time + dur); }
+            else if (soundName === 'coin') { freq = 900; type = 'sine'; dur = 0.1; osc.frequency.setValueAtTime(900, time); osc.frequency.setValueAtTime(1200, time + 0.05); }
+            else if (soundName === 'zap') { freq = 200; type = 'sawtooth'; dur = 0.1; osc.frequency.linearRampToValueAtTime(800, time + dur); }
+
+            osc.type = type;
+            if (!['laser', 'coin', 'zap'].includes(soundName)) osc.frequency.setValueAtTime(freq, time);
+            
+            gain.gain.setValueAtTime(0.4, time);
+            gain.gain.exponentialRampToValueAtTime(0.001, time + dur);
+
+            osc.connect(gain);
+            gain.connect(masterGainNode);
+            osc.start(time);
+            osc.stop(time + dur);
+        }
+
+        function visualize() {
+            const bufferLength = analyser.frequencyBinCount;
+            const dataArray = new Uint8Array(bufferLength);
+
+            const draw = () => {
+                animationId = requestAnimationFrame(draw);
+                analyser.getByteTimeDomainData(dataArray);
+
+                // Clear canvas
+                canvasCtx.clearRect(0, 0, visualizer.width, visualizer.height);
+
+                // Draw Wave
+                canvasCtx.lineWidth = 2;
+                canvasCtx.strokeStyle = '#38bdf8';
+                canvasCtx.beginPath();
+
+                const sliceWidth = visualizer.width * 1.0 / bufferLength;
+                let x = 0;
+                let sum = 0;
+
+                for (let i = 0; i < bufferLength; i++) {
+                    const v = dataArray[i] / 128.0;
+                    const y = v * visualizer.height / 2;
+
+                    if (i === 0) canvasCtx.moveTo(x, y);
+                    else canvasCtx.lineTo(x, y);
+
+                    x += sliceWidth;
+                    
+                    // Calculate amplitude for pulse
+                    sum += Math.abs(dataArray[i] - 128);
+                }
+
+                canvasCtx.lineTo(visualizer.width, visualizer.height / 2);
+                canvasCtx.stroke();
+
+                // Pulse Background
+                const average = sum / bufferLength;
+                const scale = 1 + (average / 50); // Scale factor
+                blobs.forEach(blob => {
+                    blob.style.transform = `translate(-50%, -50%) scale(${scale})`;
+                });
+            };
+
+            draw();
+        }
+
+        function resizeCanvas() { visualizer.width = visualizer.offsetWidth; visualizer.height = visualizer.offsetHeight; }
+        window.addEventListener('resize', resizeCanvas);
+
+        // Button Visuals
+        function triggerBtnVisual(btn) {
+            btn.classList.add('btn-hit');
+            setTimeout(() => btn.classList.remove('btn-hit'), 150);
+
+            // Haptic Feedback (Vibration)
+            if (navigator.vibrate) {
+                navigator.vibrate(10);
+            }
+        }
+
+        // Add click listeners to all buttons for visual feedback
+        document.querySelectorAll('.btn').forEach(btn => {
+            btn.addEventListener('pointerdown', () => triggerBtnVisual(btn));
+        });
+
+        // Map keys to buttons for visual feedback
+        function getButtonByText(text) {
+            return Array.from(document.querySelectorAll('.btn')).find(b => b.innerText === text);
+        }
+        // --- End of Sound Engine ---
+
+        // Constants and Math mapping
+        const mathMap = {
+            'sin(': 'Math.sin(',
+            'cos(': 'Math.cos(',
+            'tan(': 'Math.tan(',
+            'log(': 'Math.log10(',
+            'ln(': 'Math.log(',
+            'sqrt(': 'Math.sqrt(',
+            'abs(': 'Math.abs(',
+            'exp(': 'Math.exp(',
+            'PI': 'Math.PI',
+            'E': 'Math.E'
+        };
+
+        function updateDisplay() {
+            displayResult.innerText = currentInput || '0';
+        }
+
+        function appendChar(char) {
+            if (isEvaluated) {
+                if (!isNaN(char) || char === '(') currentInput = '';
+                isEvaluated = false;
+            }
+            currentInput += char;
+            updateDisplay();
+        }
+
+        function appendOp(op) {
+            if (isEvaluated) isEvaluated = false;
+            if (currentInput === '' && op !== '-') return;
+            currentInput += op;
+            updateDisplay();
+        }
+
+        function appendFunc(func) {
+            if (isEvaluated) {
+                currentInput = '';
+                isEvaluated = false;
+            }
+            currentInput += func;
+            updateDisplay();
+        }
+
+        function appendConst(constName) {
+            if (isEvaluated) {
+                currentInput = '';
+                isEvaluated = false;
+            }
+            currentInput += constName;
+            updateDisplay();
+        }
+
+        function clearAll() {
+            currentInput = '';
+            displayEquation.innerText = '';
+            updateDisplay();
+        }
+
+        function backspace() {
+            currentInput = currentInput.slice(0, -1);
+            updateDisplay();
+        }
+
+        function factorial(n) {
+            if (n < 0) return NaN;
+            if (n === 0 || n === 1) return 1;
+            let res = 1;
+            for (let i = 2; i <= n; i++) res *= i;
+            return res;
+        }
+
+        function toggleHistory() {
+            document.getElementById('main-card').classList.toggle('expanded');
+            historyContainer.classList.toggle('history-active');
+        }
+
+        function addToHistory(eq, res) {
+            history.unshift({ eq, res });
+            if (history.length > 10) history.pop();
+            renderHistory();
+        }
+
+        function renderHistory() {
+            if (history.length === 0) {
+                historyList.innerHTML = '<p class="italic text-center py-2 opacity-50">No recent calculations</p>';
+                return;
+            }
+            historyList.innerHTML = history.map(item => `
+                <div class="flex justify-between border-b border-white/5 pb-1 cursor-pointer hover:text-white" 
+                     onclick="loadHistory('${item.res}')">
+                    <span>${item.eq}</span>
+                    <span class="font-bold text-sky-400">= ${item.res}</span>
+                </div>
+            `).join('');
+        }
+
+        function clearHistory() {
+            history = [];
+            renderHistory();
+            playSound('clear');
+        }
+
+        function loadHistory(val) {
+            currentInput = val;
+            updateDisplay();
+            // Optional: toggleHistory(); // Keep history open for easier multi-step
+        }
+
+        function calculate() {
+            // Easter Egg Check
+            if (currentInput === '12345') {
+                playSound('beat-drop');
+                displayResult.innerText = "🎧 DROP 🎧";
+                displayEquation.innerText = "12345 = 🔥";
+                currentInput = '';
+                isEvaluated = true;
+                setTimeout(() => updateDisplay(), 2000);
+                return;
+            }
+            if (currentInput === '999') {
+                playSound('meme');
+                displayResult.innerText = "😂 LOL 😂";
+                displayEquation.innerText = "999 = 🤣";
+                currentInput = '';
+                isEvaluated = true;
+                setTimeout(() => updateDisplay(), 2000);
+                return;
+            }
+
+            let evalString = currentInput;
+            const originalEq = currentInput;
+
+            try {
+                // Replace constants
+                evalString = evalString.replace(/PI/g, Math.PI);
+                evalString = evalString.replace(/E/g, Math.E);
+
+                // Handle Factorial (simple regex for positive integers)
+                evalString = evalString.replace(/(\d+)!/g, (match, num) => factorial(parseInt(num)));
+
+                // Map scientific functions to Math object
+                Object.keys(mathMap).forEach(key => {
+                    const regex = new RegExp(key.replace('(', '\\('), 'g');
+                    evalString = evalString.replace(regex, mathMap[key]);
+                });
+
+                // Auto-close parentheses
+                const openBrackets = (evalString.match(/\(/g) || []).length;
+                const closeBrackets = (evalString.match(/\)/g) || []).length;
+                for (let i = 0; i < openBrackets - closeBrackets; i++) {
+                    evalString += ')';
+                }
+
+                const result = eval(evalString);
+                
+                // Format result
+                const formattedResult = Number.isInteger(result) ? result : parseFloat(result.toFixed(8));
+
+                // Smart Mode Sound Logic
+                if (originalEq.includes('+')) playSound('happy');
+                else if (originalEq.includes('-')) playSound('soft');
+                else playSound('equals');
+                
+                // Play Result Melody
+                playMelody(formattedResult);
+                
+                displayEquation.innerText = originalEq + ' =';
+                displayResult.innerText = formattedResult;
+                
+                addToHistory(originalEq, formattedResult);
+                
+                currentInput = formattedResult.toString();
+                isEvaluated = true;
+            } catch (error) {
+                playSound('funny');
+                displayResult.innerText = 'Error';
+                setTimeout(() => {
+                    updateDisplay();
+                }, 1000);
+            }
+        }
+
+        // Keyboard support
+        document.addEventListener('keydown', (e) => {
+            let key = e.key;
+            let btn;
+
+            if (key >= '0' && key <= '9') { appendChar(key); playSound('number'); btn = getButtonByText(key); }
+            else if (['+', '-', '*', '/', '(', ')', '.'].includes(key)) { 
+                playSound('operator'); 
+                appendChar(key); 
+                btn = getButtonByText(key === '*' ? '×' : key === '/' ? '÷' : key); 
+            }
+            else if (key === 'Enter' || key === '=') { 
+                calculate(); 
+                btn = document.querySelector('.btn-equal'); 
+            }
+            else if (key === 'Backspace') { 
+                playSound('special'); 
+                backspace(); 
+                btn = document.querySelector('.btn-op i.fa-backspace').parentElement; 
+            }
+            else if (key === 'Escape') { playSound('clear'); clearAll(); btn = document.querySelector('.btn-clear'); }
+
+            if (btn) triggerBtnVisual(btn);
+        });
+    </script>
+</body>
+</html>
